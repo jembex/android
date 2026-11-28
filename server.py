@@ -1,4 +1,3 @@
-import os
 import json
 import uuid
 import time
@@ -7,8 +6,6 @@ import base64 as _b64
 from flask import Flask, request, jsonify, Response, send_from_directory
 
 app = Flask(__name__)
-
-ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "change-this-token")
 
 clients = {}   # client_id -> {"last_seen": float, "queue": [...]}
 results = {}   # command_id -> {"done": bool, ...}
@@ -22,7 +19,7 @@ def new_client():
 @app.after_request
 def cors(resp):
     resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Token"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return resp
 
@@ -75,16 +72,10 @@ def result():
     return jsonify({"ok": True})
 
 
-# ================= ADMIN ENDPOINTS =================
-
-def admin_ok():
-    return request.headers.get("X-Admin-Token") == ADMIN_TOKEN
-
+# ================= ADMIN ENDPOINTS (no auth) =================
 
 @app.route("/admin/clients")
 def admin_clients():
-    if not admin_ok():
-        return jsonify({"error": "unauth"}), 403
     with lock:
         now = time.time()
         return jsonify({
@@ -99,8 +90,6 @@ def admin_clients():
 
 @app.route("/admin/send", methods=["POST"])
 def admin_send():
-    if not admin_ok():
-        return jsonify({"error": "unauth"}), 403
     d = request.get_json(force=True) or {}
     cid = d.get("client_id")
     cmd = d.get("cmd")
@@ -116,8 +105,6 @@ def admin_send():
 
 @app.route("/admin/result/<cmd_id>")
 def admin_result(cmd_id):
-    if not admin_ok():
-        return jsonify({"error": "unauth"}), 403
     r = results.get(cmd_id)
     if not r:
         return jsonify({"error": "not found"}), 404
@@ -126,8 +113,6 @@ def admin_result(cmd_id):
 
 @app.route("/admin/upload", methods=["POST"])
 def admin_upload():
-    if not admin_ok():
-        return jsonify({"error": "unauth"}), 403
     cid = request.form.get("client_id")
     remote = request.form.get("remote_path")
     f = request.files.get("file")
