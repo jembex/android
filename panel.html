@@ -73,7 +73,7 @@
 
         main {
             display: grid;
-            grid-template-columns: 340px 1fr;
+            grid-template-columns: 380px 1fr;
             height: calc(100vh - 57px);
         }
 
@@ -96,10 +96,17 @@
             background: #1a2030;
         }
 
+        .client .name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--fg);
+        }
+
         .client .id {
-            font-size: 12px;
+            font-size: 11px;
             color: var(--dim);
             word-break: break-all;
+            margin-top: 2px;
         }
 
         .client .meta {
@@ -208,6 +215,7 @@
                     <option>device</option>
                     <option>sms</option>
                     <option>calls</option>
+                    <option>call</option>
                     <option>contacts</option>
                     <option>apps</option>
                     <option>location</option>
@@ -267,9 +275,21 @@
                 const c = map[id];
                 const el = document.createElement("div");
                 el.className = "client" + (id === ACTIVE ? " active" : "");
-                el.innerHTML = `<div class="id">${id}</div>
-      <div class="meta"><span class="dot ${c.ago < 15 ? "on" : "off"}"></span>
-      ${c.ago}s ago · ${c.pending} pending</div>`;
+
+                const display = (c.name && c.name.length) ? c.name : id.slice(0, 12);
+                const parts = [];
+                if (c.android) parts.push("Android " + c.android);
+                if (c.phone) parts.push(c.phone);
+                if (c.carrier) parts.push(c.carrier);
+                const sub = parts.join(" · ");
+
+                el.innerHTML = `
+      <div class="name">${display}</div>
+      <div class="id">${id}</div>
+      <div class="meta">
+        <span class="dot ${c.ago < 15 ? "on" : "off"}"></span>
+        ${c.ago}s ago · ${c.pending} pending${sub ? " · " + sub : ""}
+      </div>`;
                 el.onclick = () => { ACTIVE = id; renderClients(map); };
                 box.appendChild(el);
             }
@@ -288,8 +308,15 @@
 
         async function sendCmd() {
             if (!ACTIVE) { addEntry("error", "no client selected", "err"); return; }
+
             const cmd = $("#cmd").value;
-            const arg = $("#arg").value;
+            let arg = $("#arg").value;
+
+            if (cmd === "call" && !arg.trim()) {
+                arg = prompt("number to call:");
+                if (!arg) return;
+            }
+
             addEntry(`→ ${cmd}${arg ? " " + arg : ""}`, "sending...");
             try {
                 const r = await api("/admin/send", {

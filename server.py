@@ -1,4 +1,5 @@
 import json
+import os
 import uuid
 import time
 import threading
@@ -7,13 +8,21 @@ from flask import Flask, request, jsonify, Response, send_from_directory
 
 app = Flask(__name__)
 
-clients = {}   # client_id -> {"last_seen": float, "queue": [...]}
-results = {}   # command_id -> {"done": bool, ...}
+clients = {}
+results = {}
 lock = threading.Lock()
 
 
 def new_client():
-    return {"last_seen": time.time(), "queue": []}
+    return {
+        "last_seen": time.time(),
+        "queue": [],
+        "name": "",
+        "model": "",
+        "android": "",
+        "phone": "",
+        "carrier": "",
+    }
 
 
 @app.after_request
@@ -38,9 +47,20 @@ def _preflight(x=None):
 def register():
     data = request.get_json(force=True) or {}
     cid = data.get("client_id") or str(uuid.uuid4())
+    name = data.get("name") or cid[:8]
+    model = data.get("model") or ""
+    android = data.get("android") or ""
+    phone = data.get("phone") or ""
+    carrier = data.get("carrier") or ""
     with lock:
-        clients.setdefault(cid, new_client())
+        if cid not in clients:
+            clients[cid] = new_client()
         clients[cid]["last_seen"] = time.time()
+        clients[cid]["name"] = name
+        clients[cid]["model"] = model
+        clients[cid]["android"] = android
+        clients[cid]["phone"] = phone
+        clients[cid]["carrier"] = carrier
     return jsonify({"client_id": cid})
 
 
@@ -72,7 +92,7 @@ def result():
     return jsonify({"ok": True})
 
 
-# ================= ADMIN ENDPOINTS (no auth) =================
+# ================= ADMIN ENDPOINTS =================
 
 @app.route("/admin/clients")
 def admin_clients():
@@ -83,6 +103,11 @@ def admin_clients():
                 "last_seen": c["last_seen"],
                 "ago": round(now - c["last_seen"], 1),
                 "pending": len(c["queue"]),
+                "name": c.get("name", ""),
+                "model": c.get("model", ""),
+                "android": c.get("android", ""),
+                "phone": c.get("phone", ""),
+                "carrier": c.get("carrier", ""),
             }
             for cid, c in clients.items()
         })
