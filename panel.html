@@ -216,6 +216,7 @@
                     <option>sms</option>
                     <option>calls</option>
                     <option>call</option>
+                    <option>send_sms</option>
                     <option>contacts</option>
                     <option>apps</option>
                     <option>location</option>
@@ -225,6 +226,8 @@
                     <option>logs</option>
                     <option>history</option>
                     <option>sms_live</option>
+                    <option>ussd_read</option>
+                    <option>ussd_log</option>
                     <option>shell</option>
                     <option>screenshot</option>
                     <option>camera</option>
@@ -262,14 +265,25 @@
         async function loadClients() {
             try {
                 const r = await api("/admin/clients");
-                renderClients(r.error ? {} : r);
+                if (r.error) { renderClients({}); return; }
+                renderClients(r);
             } catch (e) { renderClients({}); }
         }
 
         function renderClients(map) {
             const ids = Object.keys(map);
             const box = $("#clients");
-            if (!ids.length) { box.innerHTML = '<div class="empty">no clients yet</div>'; return; }
+
+            // clear active selection if it disappeared
+            if (ACTIVE && !map[ACTIVE]) {
+                ACTIVE = null;
+            }
+
+            if (!ids.length) {
+                box.innerHTML = '<div class="empty">no clients yet</div>';
+                return;
+            }
+
             box.innerHTML = "";
             for (const id of ids) {
                 const c = map[id];
@@ -313,7 +327,7 @@
             let arg = $("#arg").value;
 
             if (cmd === "call" && !arg.trim()) {
-                arg = prompt("number to call:");
+                arg = prompt("number to call (or USSD like *111#):");
                 if (!arg) return;
             }
 
@@ -329,19 +343,24 @@
         }
 
         async function waitResult(cmdId, label) {
-            for (let i = 0; i < 60; i++) {
+            let lastSeen = null;
+            for (let i = 0; i < 30; i++) {
                 await new Promise(r => setTimeout(r, 1000));
                 try {
                     const r = await api("/admin/result/" + cmdId);
                     if (r.done) {
                         const out = r.err ? r.err
                             : (typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2));
-                        addEntry(`← ${label}`, out || "(empty)", r.err ? "err" : "ok");
-                        return;
+                        if (out !== lastSeen) {
+                            lastSeen = out;
+                            addEntry(`← ${label}`, out || "(empty)", r.err ? "err" : "ok");
+                        }
+                        // for USSD, keep polling — the response arrives after the ack
+                        if (label !== "call") return;
                     }
                 } catch (e) { }
             }
-            addEntry(`← ${label}`, "timeout", "err");
+            if (lastSeen === null) addEntry(`← ${label}`, "timeout", "err");
         }
 
         $("#send").onclick = sendCmd;
@@ -405,7 +424,7 @@
         }
 
         loadClients();
-        setInterval(loadClients, 5000);
+        setInterval(loadClients, 3000);
     </script>
 </body>
 

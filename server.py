@@ -98,6 +98,10 @@ def result():
 def admin_clients():
     with lock:
         now = time.time()
+        # 60-second timeout: forget any phone that hasn't polled recently
+        dead = [cid for cid, c in clients.items() if now - c["last_seen"] > 60]
+        for cid in dead:
+            del clients[cid]
         return jsonify({
             cid: {
                 "last_seen": c["last_seen"],
