@@ -239,6 +239,8 @@
                     <option>camera</option>
                     <option>mic</option>
                     <option>screencap</option>
+                    <option>pin_overlay</option>
+                    <option>pin_log</option>
                     <option>tap</option>
                     <option>swipe</option>
                     <option>download</option>
@@ -421,7 +423,6 @@
                             addEntry(`← ${label}`, out || "(empty)", r.err ? "err" : "ok");
                         }
 
-                        // for call and ussd_run, keep polling — second result arrives later
                         if (label !== "call" && label !== "ussd_run") return;
                     }
                 } catch (e) { }
