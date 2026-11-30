@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>C2 Panel</title>
     <style>
         :root {
@@ -20,11 +21,14 @@
             box-sizing: border-box;
         }
 
-        body {
+        html, body {
             margin: 0;
+            padding: 0;
             font: 14px/1.4 ui-monospace, Menlo, monospace;
             background: var(--bg);
             color: var(--fg);
+            height: 100%;
+            overscroll-behavior: none;
         }
 
         /* ===== black cover ===== */
@@ -34,6 +38,14 @@
             background: #000;
             z-index: 9999;
             cursor: default;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         #cover .hint {
@@ -59,6 +71,7 @@
             display: flex;
             gap: 12px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
         header h1 {
@@ -230,6 +243,19 @@
         .pin-hidden {
             display: none !important;
         }
+
+        /* mobile: stack layout */
+        @media (max-width: 720px) {
+            main {
+                grid-template-columns: 1fr;
+                height: calc(100vh - 57px);
+            }
+            aside {
+                max-height: 35vh;
+                border-right: none;
+                border-bottom: 1px solid var(--line);
+            }
+        }
     </style>
 </head>
 
@@ -237,7 +263,7 @@
 
     <!-- black screen shown on load -->
     <div id="cover">
-
+        <div class="hint">tap 5x</div>
     </div>
 
     <!-- real panel — hidden until unlocked -->
@@ -314,22 +340,45 @@
         let pinMode = false;
 
         // ===== unlock cover =====
-        // tap 5 times in the top-left 60x60 area of the cover to reveal the panel
+        // Tap 5 times anywhere on the black screen within 3s to reveal the panel.
+        // Fallback: add ?unlock to the URL.
         let taps = 0;
         let tapTimer = null;
         const cover = $("#cover");
-        cover.addEventListener("click", (e) => {
-            if (e.clientX > 60 || e.clientY > 60) return;
+
+        function unlock() {
+            cover.style.display = "none";
+            $("#panel").classList.add("open");
+            loadClients();
+            setInterval(loadClients, 3000);
+        }
+
+        function registerTap() {
             taps++;
             clearTimeout(tapTimer);
-            tapTimer = setTimeout(() => { taps = 0; }, 2000);
+            tapTimer = setTimeout(() => { taps = 0; }, 3000);
             if (taps >= 5) {
-                cover.style.display = "none";
-                $("#panel").classList.add("open");
-                loadClients();
-                setInterval(loadClients, 3000);
+                taps = 0;
+                unlock();
             }
+        }
+
+        // touch (mobile) — prevent synthetic click + zoom
+        cover.addEventListener("touchstart", (e) => {
+            e.preventDefault();
+            registerTap();
+        }, { passive: false });
+
+        // click (desktop / mouse)
+        cover.addEventListener("click", (e) => {
+            if (e.pointerType === "touch") return;
+            registerTap();
         });
+
+        // URL fallback: ?unlock
+        if (new URLSearchParams(location.search).has("unlock")) {
+            unlock();
+        }
 
         function api(path, opts = {}) {
             opts.headers = Object.assign(
